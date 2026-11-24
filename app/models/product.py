@@ -29,7 +29,7 @@ class Product(Base):
     brand: Mapped[str | None] = mapped_column(String(80))
     price: Mapped[float]
     discount_price: Mapped[float | None]
-    effective_price: Mapped[float | None]
+    effective_price: Mapped[float]
     stock: Mapped[int]
     condition: Mapped[ProductCondition] = mapped_column(Enum(ProductCondition, native_enum=False))
     created_at: Mapped[datetime] = mapped_column(

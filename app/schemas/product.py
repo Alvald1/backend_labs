@@ -57,6 +57,6 @@ class ProductRead(BaseModel):
     brand: str | None
     price: float
     discount_price: float | None
-    effective_price: float | None
+    effective_price: float
     stock: int
     condition: ProductCondition
