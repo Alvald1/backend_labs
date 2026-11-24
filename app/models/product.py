@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -20,7 +20,10 @@ class ProductCondition(StrEnum):
 
 class Product(Base):
     __tablename__ = "products"
-    __table_args__ = (CheckConstraint("stock >= 0", name="stock_nonnegative"),)
+    __table_args__ = (
+        CheckConstraint("stock >= 0", name="stock_nonnegative"),
+        UniqueConstraint("seller_id", "category_id", "name"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     seller_id: Mapped[UUID]

@@ -43,6 +43,14 @@ async def http_error_handler(request: Request, exc: StarletteHTTPException):
 
 
 async def integrity_error_handler(request: Request, exc: IntegrityError):
+    pg_error = exc.orig.__cause__
+    if getattr(pg_error, "constraint_name", None) == "uq_products_seller_id_category_id_name":
+        return error_response(
+            409,
+            "conflict",
+            "У продавца уже есть товар с таким названием в этой категории",
+            details=[ErrorDetail(field="name", rule="business_rule", message="Название занято")],
+        )
     if getattr(exc.orig, "sqlstate", None) == "23503":
         return error_response(
             409, "conflict", "Операция запрещена: объект связан с другими записями"

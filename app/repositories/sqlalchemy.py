@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Category, Product, Review
+from app.models import Category, Product, ProductEvent, Review
 
 
 class SqlAlchemyCategoryRepository:
@@ -47,12 +47,19 @@ class SqlAlchemyProductRepository:
     async def add(self, item: Product) -> None:
         self._session.add(item)
         await self._session.flush()
+        await self._record(item.id, "create")
 
     async def save(self, item: Product) -> None:
         await self._session.flush()
+        await self._record(item.id, "replace")
 
     async def delete(self, item: Product) -> None:
         await self._session.delete(item)
+        await self._session.flush()
+        await self._record(item.id, "delete")
+
+    async def _record(self, product_id: UUID, action: str) -> None:
+        self._session.add(ProductEvent(product_id=product_id, action=action))
         await self._session.flush()
 
     async def list_for_category(self, category_id: UUID) -> list[Product]:
