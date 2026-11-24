@@ -55,7 +55,12 @@ class ProductService:
 
     async def create(self, payload: ProductCreate, seller_id: UUID) -> Product:
         await self._check_rules(payload, seller_id)
-        product = Product(id=uuid4(), seller_id=seller_id, **payload.model_dump())
+        product = Product(
+            id=uuid4(),
+            seller_id=seller_id,
+            effective_price=payload.effective_price,
+            **payload.model_dump(),
+        )
         await self._products.add(product)
         return product
 
@@ -64,6 +69,7 @@ class ProductService:
         await self._check_rules(payload, product.seller_id, except_id=product_id)
         for field, value in payload.model_dump().items():
             setattr(product, field, value)
+        product.effective_price = payload.effective_price
         await self._products.save(product)
         return product
 

@@ -24,6 +24,10 @@ class ProductCreate(BaseModel):
     stock: int = Field(ge=0, examples=[10])
     condition: ProductCondition = ProductCondition.NEW
 
+    @property
+    def effective_price(self) -> float:
+        return self.price if self.discount_price is None else self.discount_price
+
     @field_validator("name")
     @classmethod
     def clean_name(cls, value: str) -> str:
@@ -53,5 +57,6 @@ class ProductRead(BaseModel):
     brand: str | None
     price: float
     discount_price: float | None
+    effective_price: float | None
     stock: int
     condition: ProductCondition
