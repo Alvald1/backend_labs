@@ -14,7 +14,7 @@ from app.exceptions.handlers import (
     integrity_error_handler,
     validation_error_handler,
 )
-from app.routers.v1 import categories, products, reviews
+from app.routers.v1 import auth, categories, products, reviews
 
 get_settings()
 
@@ -28,11 +28,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     lifespan=lifespan,
     title="Каталог товаров",
-    version="0.4.0",
+    version="0.5.0",
     description="Учебный API каталога товаров, категорий и отзывов. "
-    "Хранилище выбирается настройкой: PostgreSQL или память. "
-    "Вместо аутентификации используется фиксированный пользователь.",
+    "Для закрытых операций войдите через Authorize с логином и паролем.",
     openapi_tags=[
+        {"name": "auth", "description": "Регистрация, вход, сессии и роли"},
         {"name": "categories", "description": "Категории каталога"},
         {"name": "products", "description": "Товары, цены и остатки"},
         {"name": "reviews", "description": "Отзывы покупателей о товарах"},
@@ -42,6 +42,7 @@ app = FastAPI(
 app.add_exception_handler(IntegrityError, integrity_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(StarletteHTTPException, http_error_handler)
+app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(reviews.router)
@@ -62,4 +63,4 @@ class HealthRead(BaseModel):
     responses={405: ERROR_RESPONSES[405]},
 )
 async def health() -> HealthRead:
-    return HealthRead(status="ok", service="product-catalog", version="0.4.0")
+    return HealthRead(status="ok", service="product-catalog", version="0.5.0")

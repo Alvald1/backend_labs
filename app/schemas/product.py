@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -60,3 +60,13 @@ class ProductRead(BaseModel):
     effective_price: float
     stock: int
     condition: ProductCondition
+
+
+class ProductListItem(ProductRead):
+    access_level: Literal["owner", "read", "edit"]
+
+
+class ProductAccessWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: Literal["read", "edit"]

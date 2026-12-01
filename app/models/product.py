@@ -26,7 +26,7 @@ class Product(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    seller_id: Mapped[UUID]
+    seller_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     category_id: Mapped[UUID] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(String(100))
     brand: Mapped[str | None] = mapped_column(String(80))
@@ -42,3 +42,16 @@ class Product(Base):
     reviews: Mapped[list["Review"]] = relationship(
         back_populates="product", cascade="all, delete-orphan", passive_deletes=True
     )
+
+
+class ProductAccess(Base):
+    __tablename__ = "product_access"
+    __table_args__ = (CheckConstraint("level IN ('read', 'edit')", name="valid_level"),)
+
+    product_id: Mapped[UUID] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    level: Mapped[str] = mapped_column(String(4))

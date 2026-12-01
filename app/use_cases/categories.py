@@ -1,7 +1,9 @@
 from uuid import UUID, uuid4
 
-from app.exceptions.domain import CategoryNotEmpty, NotFound
+from app.core.permissions import has_permission
+from app.exceptions.domain import CategoryNotEmpty, Forbidden, NotFound
 from app.models import Category
+from app.models.user import User
 from app.repositories.categories import CategoryRepository
 from app.repositories.products import ProductRepository
 from app.schemas.category import CategoryCreate, CategoryPatch, CategoryReplace
@@ -18,29 +20,37 @@ class CategoryService:
     async def get(self, category_id: UUID) -> Category:
         category = await self._categories.get(category_id)
         if category is None:
-            raise NotFound("Категория", category_id)
+            raise NotFound("Категория")
         return category
 
-    async def create(self, payload: CategoryCreate) -> Category:
+    @staticmethod
+    def _check_write(user: User) -> None:
+        if not has_permission(user, "manage_categories"):
+            raise Forbidden()
+
+    async def create(self, payload: CategoryCreate, user: User) -> Category:
         category = Category(id=uuid4(), **payload.model_dump())
         await self._categories.add(category)
         return category
 
-    async def replace(self, category_id: UUID, payload: CategoryReplace) -> Category:
+    async def replace(self, category_id: UUID, payload: CategoryReplace, user: User) -> Category:
+        self._check_write(user)
         category = await self.get(category_id)
         category.name = payload.name
         category.description = payload.description
         await self._categories.save(category)
         return category
 
-    async def patch(self, category_id: UUID, payload: CategoryPatch) -> Category:
+    async def patch(self, category_id: UUID, payload: CategoryPatch, user: User) -> Category:
+        self._check_write(user)
         category = await self.get(category_id)
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(category, field, value)
         await self._categories.save(category)
         return category
 
-    async def delete(self, category_id: UUID) -> None:
+    async def delete(self, category_id: UUID, user: User) -> None:
+        self._check_write(user)
         category = await self.get(category_id)
         if await self._products.list_for_category(category_id):
             raise CategoryNotEmpty(category_id)
