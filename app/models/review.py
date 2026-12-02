@@ -15,7 +15,7 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    user_id: Mapped[UUID]
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
     rating: Mapped[int]
     text: Mapped[str | None] = mapped_column(String(1000))
