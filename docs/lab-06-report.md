@@ -107,11 +107,59 @@ password_hash: отсутствует
 
 После исправления ответ больше не раскрывает хеш пароля.
 
-## Почему исправление устраняет причину
+## 4. Фрагменты кода, влияющие на защиту
+
+Ниже перечислены основные места кода, которые устраняют корень описанных проблем. Фрагменты взяты из текущей безопасной версии.
+
+### 4.1. IDOR: контроль доступа к товару
+
+```python
+if product.seller_id == user.id or has_permission(user, "access_others"):
+    return product
+if required != "manage":
+    level = await self._products.get_access(product_id, user.id)
+    if level == "edit" or (level == "read" and required == "read"):
+        return product
+raise NotFound("Товар")
+```
+
+Из `app/use_cases/products.py`. Метод сначала пропускает владельца или администратора, затем — только пользователя с выданным доступом `read` или `edit`. Во всех остальных случаях возвращается 404.
+
+### 4.2. Проверка прав на изменение роли
+
+```python
+async def set_role(self, current_user: User, target_id: UUID, role: Role) -> User:
+    if not has_permission(current_user, "manage_roles"):
+        raise Forbidden()
+```
+
+Из `app/use_cases/auth.py`. Без права `manage_roles` изменение роли не выполняется.
+
+### 4.3. Ответ без хеша пароля
+
+```python
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    username: str
+    role: Role
+    is_active: bool
+    created_at: datetime
+```
+
+Схема `UserRead` из `app/schemas/auth.py` не содержит `password_hash`, поэтому Pydantic не передаёт это поле в ответ.
+
+```python
+return UserRead.model_validate(await auth.register(payload))
+```
+
+Регистрация в `app/routers/v1/auth.py` возвращает только поля, объявленные в `UserRead`, поэтому хеш пароля остаётся в модели и не попадает в HTTP-ответ.
+
+## 5. Почему исправление устраняет причину
 
 Для IDOR исправлено само место возникновения проблемы: метод `ProductService.get()` снова проверяет владельца или соответствующее разрешение, а не просто блокирует один конкретный запрос. Это закрывает общий доступ к товару, потому что и чтение, и изменение, и удаление идут через эту же проверку прав. В результате любой неавторизованный пользователь получает 404, а не только тот способ эксплуатации, который использовался в примере.
 
-## Проверка результата
+## 6. Проверка результата
 
 1. `uv run ruff check scripts/lab06_idor.py scripts/lab06_role.py scripts/lab06_infoleak.py`
 2. Повторный запуск всех трёх скриптов после исправлений.
