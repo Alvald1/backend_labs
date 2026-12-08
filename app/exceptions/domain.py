@@ -9,18 +9,18 @@ class AppError(HTTPException):
         self.details = [{"field": field, "rule": "business_rule", "message": str(value)}]
 
 
-class NotFound(AppError):
-    def __init__(self, entity: str, object_id: UUID):
-        super().__init__(404, f"{entity} не найден(а)", "id", object_id)
+class NotFound(HTTPException):
+    def __init__(self, entity: str):
+        super().__init__(404, f"{entity} не найден(а)")
 
 
 class DuplicateProduct(AppError):
-    def __init__(self, product_id: UUID):
+    def __init__(self):
         super().__init__(
             409,
             "У продавца уже есть товар с таким названием в этой категории",
-            "product_id",
-            product_id,
+            "name",
+            "Название занято",
         )
 
 
@@ -36,3 +36,20 @@ class CategoryNotEmpty(AppError):
         super().__init__(
             409, "Нельзя удалить категорию, в которой есть товары", "category_id", category_id
         )
+
+
+class Unauthorized(HTTPException):
+    def __init__(self):
+        super().__init__(
+            401, "Недействительные учётные данные", headers={"WWW-Authenticate": "Bearer"}
+        )
+
+
+class Forbidden(HTTPException):
+    def __init__(self):
+        super().__init__(403, "Недостаточно прав для этой операции")
+
+
+class UsernameTaken(HTTPException):
+    def __init__(self):
+        super().__init__(409, "Логин уже занят")

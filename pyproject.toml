@@ -1,6 +1,6 @@
 [project]
 name = "product-catalog-api"
-version = "0.4.0"
+version = "0.5.0"
 description = "Учебный API каталога товаров"
 requires-python = ">=3.13"
 dependencies = [
@@ -11,6 +11,9 @@ dependencies = [
     "asyncpg>=0.30,<1",
     "pydantic-settings>=2.10,<3",
     "alembic>=1.15,<2",
+    "pyjwt>=2.10,<3",
+    "pwdlib[argon2]>=0.2,<1",
+    "python-multipart>=0.0.20,<1",
 ]
 
 [dependency-groups]

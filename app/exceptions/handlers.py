@@ -7,6 +7,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.schemas.error import ErrorBody, ErrorDetail, ErrorResponse
 
 ERROR_RESPONSES = {
+    401: {"model": ErrorResponse, "description": "Требуется действительный токен"},
+    403: {"model": ErrorResponse, "description": "Недостаточно прав"},
     404: {"model": ErrorResponse, "description": "Объект или связанный объект не найден"},
     405: {"model": ErrorResponse, "description": "Метод не поддерживается"},
     409: {"model": ErrorResponse, "description": "Объект используется другими записями"},
@@ -20,6 +22,9 @@ def error_response(status_code, code, message, details=None, headers=None):
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/v1/auth/"):
+        # В ошибках валидации могут быть исходные данные формы и произвольные ключи JSON.
+        return error_response(422, "validation_error", "Проверьте поля и формат запроса")
     details = [
         ErrorDetail(
             field=".".join(str(part) for part in error["loc"]),
@@ -32,7 +37,13 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 
 async def http_error_handler(request: Request, exc: StarletteHTTPException):
-    codes = {404: "not_found", 405: "method_not_allowed", 409: "conflict"}
+    codes = {
+        401: "unauthorized",
+        403: "forbidden",
+        404: "not_found",
+        405: "method_not_allowed",
+        409: "conflict",
+    }
     return error_response(
         exc.status_code,
         codes.get(exc.status_code, "http_error"),

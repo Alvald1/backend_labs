@@ -3,11 +3,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.dependencies.services import get_product_service, get_user_id
+from app.dependencies.auth import CurrentUser
+from app.dependencies.services import get_product_service
 from app.exceptions.handlers import ERROR_RESPONSES
 from app.schemas.product import (
+    ProductAccessWrite,
     ProductCondition,
     ProductCreate,
+    ProductListItem,
     ProductRead,
     ProductReplace,
     ProductSort,
@@ -19,29 +22,34 @@ Service = Annotated[ProductService, Depends(get_product_service)]
 router = APIRouter(
     prefix="/api/v1/products",
     tags=["products"],
-    responses={422: ERROR_RESPONSES[422], 405: ERROR_RESPONSES[405]},
+    responses={code: ERROR_RESPONSES[code] for code in (401, 405, 422)},
 )
 
 
 @router.get(
     "",
-    response_model=list[ProductRead],
+    response_model=list[ProductListItem],
     summary="Список товаров",
-    description="Сначала фильтрует по состоянию и включительным границам обычной цены, "
+    description="Возвращает свои товары и товары с выданным доступом. "
+    "Сначала фильтрует по состоянию и включительным границам обычной цены, "
     "затем сортирует по возрастанию и выбирает страницу. limit: 1–100, "
     "offset: от 0. Неверные параметры дают 422.",
 )
 async def list_products(
     service: Service,
+    user: CurrentUser,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     condition: ProductCondition | None = None,
     min_price: Annotated[float | None, Query(ge=0, allow_inf_nan=False)] = None,
     max_price: Annotated[float | None, Query(ge=0, allow_inf_nan=False)] = None,
     sort_by: ProductSort = ProductSort.NAME,
-) -> list[ProductRead]:
-    items = await service.list_all(limit, offset, condition, min_price, max_price, sort_by)
-    return [ProductRead.model_validate(item) for item in items]
+) -> list[ProductListItem]:
+    items = await service.list_all(user, limit, offset, condition, min_price, max_price, sort_by)
+    return [
+        ProductListItem(**ProductRead.model_validate(product).model_dump(), access_level=level)
+        for product, level in items
+    ]
 
 
 @router.post(
@@ -56,11 +64,11 @@ async def list_products(
 )
 async def create_product(
     service: Service,
+    user: CurrentUser,
     payload: ProductCreate,
     response: Response,
-    user_id: Annotated[UUID, Depends(get_user_id)],
 ) -> ProductRead:
-    item = await service.create(payload, user_id)
+    item = await service.create(payload, user)
     response.headers["Location"] = f"/api/v1/products/{item.id}"
     return ProductRead.model_validate(item)
 
@@ -72,8 +80,8 @@ async def create_product(
     description="Возвращает товар. Неизвестный UUID даёт 404, неверный формат — 422.",
     responses={404: ERROR_RESPONSES[404]},
 )
-async def get_product(service: Service, product_id: UUID) -> ProductRead:
-    item = await service.get(product_id)
+async def get_product(service: Service, user: CurrentUser, product_id: UUID) -> ProductRead:
+    item = await service.get(product_id, user)
     return ProductRead.model_validate(item)
 
 
@@ -87,9 +95,9 @@ async def get_product(service: Service, product_id: UUID) -> ProductRead:
     responses={404: ERROR_RESPONSES[404], 409: ERROR_RESPONSES[409]},
 )
 async def replace_product(
-    service: Service, product_id: UUID, payload: ProductReplace
+    service: Service, user: CurrentUser, product_id: UUID, payload: ProductReplace
 ) -> ProductRead:
-    item = await service.replace(product_id, payload)
+    item = await service.replace(product_id, payload, user)
     return ProductRead.model_validate(item)
 
 
@@ -101,6 +109,36 @@ async def replace_product(
     description="Удаляет товар вместе с отзывами. Неизвестный UUID даёт 404, неверный UUID — 422.",
     responses={404: ERROR_RESPONSES[404]},
 )
-async def delete_product(service: Service, product_id: UUID) -> Response:
-    await service.delete(product_id)
+async def delete_product(service: Service, user: CurrentUser, product_id: UUID) -> Response:
+    await service.delete(product_id, user)
+    return Response(status_code=204)
+
+
+@router.put(
+    "/{product_id}/access/{user_id}",
+    status_code=204,
+    summary="Выдать или изменить доступ к товару",
+    responses={404: ERROR_RESPONSES[404]},
+)
+async def grant_access(
+    service: Service,
+    user: CurrentUser,
+    product_id: UUID,
+    user_id: UUID,
+    payload: ProductAccessWrite,
+) -> Response:
+    await service.grant_access(product_id, user_id, payload.level, user)
+    return Response(status_code=204)
+
+
+@router.delete(
+    "/{product_id}/access/{user_id}",
+    status_code=204,
+    summary="Отозвать доступ к товару",
+    responses={404: ERROR_RESPONSES[404]},
+)
+async def revoke_access(
+    service: Service, user: CurrentUser, product_id: UUID, user_id: UUID
+) -> Response:
+    await service.revoke_access(product_id, user_id, user)
     return Response(status_code=204)
