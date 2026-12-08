@@ -3,8 +3,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from app.core.config import Settings
+from app.core.permissions import has_permission
 from app.core.security import TokenIdentity, issue_tokens, password_hasher
-from app.exceptions.domain import NotFound, Unauthorized, UsernameTaken
+from app.exceptions.domain import Forbidden, NotFound, Unauthorized, UsernameTaken
 from app.models.user import LoginSession, User
 from app.repositories.users import UserRepository
 from app.schemas.auth import Registration, Role, TokenPair
@@ -80,6 +81,8 @@ class AuthService:
         login.revoked_at = datetime.now(UTC)
 
     async def set_role(self, current_user: User, target_id: UUID, role: Role) -> User:
+        if not has_permission(current_user, "manage_roles"):
+            raise Forbidden()
         target = await self.users.get(target_id)
         if target is None:
             raise NotFound("Пользователь")
