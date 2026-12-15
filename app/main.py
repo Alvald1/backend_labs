@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,14 +15,17 @@ from app.exceptions.handlers import (
     integrity_error_handler,
     validation_error_handler,
 )
-from app.routers.v1 import auth, categories, products, reviews
+from app.routers.v1 import auth, categories, exports, products, reviews
+from app.services.redis import get_redis
 
+logging.basicConfig(level=logging.INFO)
 get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+    await get_redis().aclose()
     await engine.dispose()
 
 
@@ -42,6 +46,7 @@ app = FastAPI(
 app.add_exception_handler(IntegrityError, integrity_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(StarletteHTTPException, http_error_handler)
+app.include_router(exports.router)
 app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(products.router)

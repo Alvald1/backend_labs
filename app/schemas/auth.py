@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, SecretStr
 
 
 def normalize_username(value: object) -> object:
@@ -21,6 +21,7 @@ Role = Literal["user", "admin"]
 
 class Registration(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    email: EmailStr | None = None
     username: Username
     password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
 

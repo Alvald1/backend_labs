@@ -23,6 +23,7 @@ class AuthService:
         user = User(
             id=uuid4(),
             username=data.username,
+            email=data.email,
             password_hash=await to_thread(password_hasher.hash, data.password.get_secret_value()),
             role=role,
             is_active=True,

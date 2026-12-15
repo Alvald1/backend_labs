@@ -32,6 +32,7 @@ class SqlAlchemyUserRepository:
             .values(
                 id=user.id,
                 username=user.username,
+                email=user.email,
                 password_hash=user.password_hash,
                 role=user.role,
                 is_active=user.is_active,

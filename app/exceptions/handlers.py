@@ -38,6 +38,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 async def http_error_handler(request: Request, exc: StarletteHTTPException):
     codes = {
+        429: "rate_limited",
         401: "unauthorized",
         403: "forbidden",
         404: "not_found",
