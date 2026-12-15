@@ -1,14 +1,14 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from app.dependencies.auth import CurrentUser
 from app.dependencies.database import AfterCommitDep
 from app.dependencies.repositories import Session
-from app.exceptions.domain import NotFound
+from app.exceptions.domain import ExportNotReady, ExportUnavailable, NotFound
 from app.models.export import Export
 from app.tasks.jobs import fail_export
 from app.tasks.queue import publish
@@ -36,7 +36,7 @@ async def start_export(
     user: CurrentUser, db: Session, after_commit: AfterCommitDep, response: Response
 ) -> ExportStatus:
     if db is None:
-        raise HTTPException(503, "Для выгрузки нужна база данных")
+        raise ExportUnavailable()
     job = Export(owner_id=user.id)
     db.add(job)
     await db.flush()
@@ -72,5 +72,5 @@ async def status(
 async def result(export_id: UUID, user: CurrentUser, db: Session) -> list:
     job = await owned_export(db, export_id, user)
     if job.status != "ready":
-        raise HTTPException(409, "Выгрузка ещё не готова")
+        raise ExportNotReady()
     return job.result

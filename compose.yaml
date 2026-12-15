@@ -1,10 +1,59 @@
 name: backend-lab03
+x-catalog: &catalog
+  image: catalog-labs:local
+  pull_policy: never
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://catalog:catalog@postgres:5432/catalog
+    REDIS__URL: redis://redis:6379/0
+    BROKER__URL: amqp://catalog:${RABBIT_PASSWORD:-catalog}@rabbitmq:5672//
+    MAIL__HOST: mailpit
+    MAIL__PORT: 1025
+    METRICS_HOST: 0.0.0.0
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+
 services:
+  migrate:
+    <<: *catalog
+    build: .
+    command: alembic upgrade head
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    <<: *catalog
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+  worker:
+    <<: *catalog
+    command: celery -A app.tasks.queue:celery_app worker -l INFO -c 1
+  beat:
+    <<: *catalog
+    command: celery -A app.tasks.queue:celery_app beat -l INFO -s /var/run/catalog/celerybeat-schedule
+    volumes:
+      - beat_data:/var/run/catalog
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
   redis:
     image: redis:7-alpine
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
   rabbitmq:
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - ./monitoring/rabbitmq-plugins:/etc/rabbitmq/enabled_plugins:ro
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: catalog
@@ -33,4 +82,5 @@ services:
       timeout: 3s
       retries: 15
 volumes:
+  beat_data:
   postgres_data:

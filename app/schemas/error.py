@@ -10,7 +10,8 @@ class ErrorDetail(BaseModel):
 class ErrorBody(BaseModel):
     code: str
     message: str
-    details: list[ErrorDetail]
+    request_id: str
+    details: list[ErrorDetail] | None = None
 
 
 class ErrorResponse(BaseModel):

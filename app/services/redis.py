@@ -2,12 +2,12 @@ import hashlib
 import logging
 from functools import lru_cache
 
-from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import get_settings
+from app.exceptions.domain import RateLimited
 from app.schemas.category import CategoryRead
 
 log = logging.getLogger(__name__)
@@ -51,15 +51,6 @@ class CategoryCache:
             await self.client.delete(self.key)
         except RedisError:
             log.warning("category_cache_invalidation_failed")
-
-
-class RateLimited(HTTPException):
-    code = "rate_limited"
-
-    def __init__(self, seconds: int):
-        super().__init__(
-            429, "Слишком много попыток", headers={"Retry-After": str(max(1, seconds))}
-        )
 
 
 class Attempts:

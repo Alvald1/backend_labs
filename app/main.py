@@ -1,16 +1,20 @@
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from prometheus_client import start_http_server
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import get_settings
 from app.core.database import engine
+from app.core.logging import configure_logging
+from app.core.monitoring import RequestContext, configure_sentry
+from app.exceptions.domain import AppError
 from app.exceptions.handlers import (
     ERROR_RESPONSES,
+    domain_error_handler,
     http_error_handler,
     integrity_error_handler,
     validation_error_handler,
@@ -18,15 +22,22 @@ from app.exceptions.handlers import (
 from app.routers.v1 import auth, categories, exports, products, reviews
 from app.services.redis import get_redis
 
-logging.basicConfig(level=logging.INFO)
-get_settings()
+settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield
-    await get_redis().aclose()
-    await engine.dispose()
+    configure_logging(settings.log_level)
+    configure_sentry(settings)
+    server, thread = start_http_server(settings.metrics_port, addr=settings.metrics_host)
+    try:
+        yield
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+        await get_redis().aclose()
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -43,6 +54,8 @@ app = FastAPI(
         {"name": "health", "description": "Проверка доступности приложения"},
     ],
 )
+app.add_middleware(RequestContext)
+app.add_exception_handler(AppError, domain_error_handler)
 app.add_exception_handler(IntegrityError, integrity_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(StarletteHTTPException, http_error_handler)

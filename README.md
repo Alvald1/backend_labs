@@ -76,3 +76,21 @@ uv run celery -A app.tasks.queue:celery_app beat -l INFO
 ```
 
 Swagger доступен на `http://127.0.0.1:8000/docs`, Mailpit — на `http://127.0.0.1:8025`, RabbitMQ Management — на `http://127.0.0.1:15672`.
+
+## Лабораторная 8
+
+В ветке `lab-08` Compose запускает API, воркер, Beat и Prometheus. Если процессы № 7 запущены в терминалах, завершите их перед запуском. [Отчёт](docs/lab-08-report.md).
+
+```bash
+test -f .env || sed "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env.example > .env
+docker compose -p catalog-labs up -d --build
+```
+
+Статус целей Prometheus доступен на `http://127.0.0.1:9090/targets`. Для запуска тестов достаточно поднять PostgreSQL и установить зависимости для разработки:
+
+```bash
+docker compose -p catalog-labs up -d --wait postgres
+uv sync --locked --group dev
+uv run pytest -v
+uv run pytest --cov=app --cov-report=term-missing
+```

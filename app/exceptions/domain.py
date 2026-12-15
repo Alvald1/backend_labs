@@ -1,55 +1,67 @@
-from uuid import UUID
-
-from fastapi import HTTPException
+"""Ошибки предметной области. HTTP-статусы задают обработчики API."""
 
 
-class AppError(HTTPException):
-    def __init__(self, status_code: int, message: str, field: str, value: object):
-        super().__init__(status_code, message)
-        self.details = [{"field": field, "rule": "business_rule", "message": str(value)}]
+class AppError(Exception):
+    code: str
+    message: str
+
+    def __init__(self, message: str | None = None):
+        super().__init__(message or self.message)
 
 
-class NotFound(HTTPException):
+class NotFound(AppError):
+    code = "object_not_found"
+
     def __init__(self, entity: str):
-        super().__init__(404, f"{entity} не найден(а)")
+        super().__init__(f"{entity} не найден(а)")
 
 
 class DuplicateProduct(AppError):
-    def __init__(self):
-        super().__init__(
-            409,
-            "У продавца уже есть товар с таким названием в этой категории",
-            "name",
-            "Название занято",
-        )
+    code = "duplicate_product"
+    message = "У продавца уже есть товар с таким названием в этой категории"
 
 
 class StockLimitExceeded(AppError):
+    code = "stock_limit_exceeded"
+
     def __init__(self, limit: int):
-        super().__init__(
-            409, f"Остаток товара не должен превышать {limit}", "max_product_stock", limit
-        )
+        super().__init__(f"Остаток товара не должен превышать {limit}")
 
 
 class CategoryNotEmpty(AppError):
-    def __init__(self, category_id: UUID):
-        super().__init__(
-            409, "Нельзя удалить категорию, в которой есть товары", "category_id", category_id
-        )
+    code = "category_not_empty"
+    message = "Нельзя удалить категорию, в которой есть товары"
 
 
-class Unauthorized(HTTPException):
-    def __init__(self):
-        super().__init__(
-            401, "Недействительные учётные данные", headers={"WWW-Authenticate": "Bearer"}
-        )
+class Unauthorized(AppError):
+    code = "unauthorized"
+    message = "Недействительные учётные данные"
 
 
-class Forbidden(HTTPException):
-    def __init__(self):
-        super().__init__(403, "Недостаточно прав для этой операции")
+class Forbidden(AppError):
+    code = "forbidden"
+    message = "Недостаточно прав для этой операции"
 
 
-class UsernameTaken(HTTPException):
-    def __init__(self):
-        super().__init__(409, "Логин уже занят")
+class UsernameTaken(AppError):
+    code = "username_taken"
+    message = "Логин уже занят"
+
+
+class RateLimited(AppError):
+    code = "rate_limited"
+    message = "Слишком много попыток"
+
+    def __init__(self, seconds: int):
+        super().__init__()
+        self.seconds = max(1, seconds)
+
+
+class ExportNotReady(AppError):
+    code = "export_not_ready"
+    message = "Выгрузка ещё не готова"
+
+
+class ExportUnavailable(AppError):
+    code = "export_unavailable"
+    message = "Для выгрузки нужна база данных"

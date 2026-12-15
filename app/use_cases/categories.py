@@ -74,6 +74,6 @@ class CategoryService:
         self._check_write(user)
         category = await self.get(category_id)
         if await self._products.list_for_category(category_id):
-            raise CategoryNotEmpty(category_id)
+            raise CategoryNotEmpty()
         await self._categories.delete(category)
         self.changed()
