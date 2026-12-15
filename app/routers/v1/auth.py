@@ -9,7 +9,7 @@ from app.dependencies.auth import Auth, CurrentLogin, CurrentUser
 from app.dependencies.database import AfterCommitDep
 from app.dependencies.limits import limit_registration, login_guard
 from app.exceptions.domain import Unauthorized
-from app.exceptions.handlers import ERROR_RESPONSES, error_response
+from app.exceptions.handlers import ERROR_RESPONSES, domain_response
 from app.schemas.auth import RefreshRequest, Registration, RoleUpdate, TokenPair, UserRead
 from app.services.redis import Attempts
 from app.tasks.queue import publish
@@ -61,8 +61,7 @@ async def refresh(payload: RefreshRequest, auth: Auth) -> TokenPair | Response:
     pair = await auth.refresh(identity)
     if pair is None:
         # Обычный выход из зависимости сессии БД фиксирует отзыв до отправки ответа.
-        exc = Unauthorized()
-        return error_response(401, "unauthorized", exc.detail, headers=exc.headers)
+        return domain_response(Unauthorized())
     return pair
 
 

@@ -38,7 +38,7 @@ def do_run_migrations(connection: Connection) -> None:
 
 async def run_async_migrations() -> None:
     connectable = create_async_engine(
-        get_settings().database_url,
+        context.config.attributes.get("database_url") or get_settings().database_url,
         poolclass=pool.NullPool,
         hide_parameters=True,
     )

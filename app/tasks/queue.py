@@ -6,6 +6,7 @@ from celery import Celery
 from kombu.exceptions import OperationalError
 
 from app.core.config import get_settings
+from app.tasks import logging as task_logging  # noqa: F401
 
 config = get_settings().broker
 celery_app = Celery("catalog", broker=config.url, include=["app.tasks.jobs"])
@@ -34,8 +35,6 @@ async def publish(task: str, object_id: UUID) -> bool:
     try:
         await asyncio.to_thread(celery_app.send_task, task, args=[str(object_id)], retry=False)
     except (OperationalError, OSError):
-        logging.getLogger(__name__).error(
-            "broker_unavailable object_id=%s", object_id, extra={"object_id": str(object_id)}
-        )
+        logging.getLogger(__name__).error("broker_unavailable", extra={"object_id": str(object_id)})
         return False
     return True

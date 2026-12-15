@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = Field(default=60, ge=1, le=1440)
     refresh_token_ttl_days: int = Field(default=30, ge=1, le=365)
 
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    sentry_dsn: str = ""
+    environment: str = "local"
+    release: str = "catalog-lab08"
+    metrics_host: str = "127.0.0.1"
+    metrics_port: int = Field(9100, ge=1, le=65535)
+
     storage_backend: Literal["memory", "database"] = "database"
     database_url: str = "postgresql+asyncpg://catalog:catalog@127.0.0.1:5434/catalog"
     sql_echo: bool = False
