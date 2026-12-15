@@ -14,6 +14,9 @@ dependencies = [
     "pyjwt>=2.10,<3",
     "pwdlib[argon2]>=0.2,<1",
     "python-multipart>=0.0.20,<1",
+    "redis>=5,<8",
+    "celery>=5.4,<6",
+    "email-validator>=2,<3",
 ]
 
 [dependency-groups]

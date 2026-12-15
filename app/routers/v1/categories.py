@@ -25,8 +25,7 @@ router = APIRouter(
     description="Возвращает все категории в порядке создания.",
 )
 async def list_categories(service: Service) -> list[CategoryRead]:
-    items = await service.list_all()
-    return [CategoryRead.model_validate(item) for item in items]
+    return await service.list_all()
 
 
 @router.post(

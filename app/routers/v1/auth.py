@@ -6,22 +6,30 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.security import read_token
 from app.dependencies.auth import Auth, CurrentLogin, CurrentUser
+from app.dependencies.database import AfterCommitDep
+from app.dependencies.limits import limit_registration, login_guard
 from app.exceptions.domain import Unauthorized
 from app.exceptions.handlers import ERROR_RESPONSES, error_response
 from app.schemas.auth import RefreshRequest, Registration, RoleUpdate, TokenPair, UserRead
+from app.services.redis import Attempts
+from app.tasks.queue import publish
 
 router = APIRouter(prefix="/api/v1", tags=["auth"], responses={422: ERROR_RESPONSES[422]})
 
 
 @router.post(
     "/auth/register",
+    dependencies=[Depends(limit_registration)],
     status_code=201,
     response_model=UserRead,
     summary="Зарегистрироваться",
     responses={409: ERROR_RESPONSES[409]},
 )
-async def register(payload: Registration, auth: Auth) -> UserRead:
-    return UserRead.model_validate(await auth.register(payload))
+async def register(payload: Registration, auth: Auth, callbacks: AfterCommitDep) -> UserRead:
+    user = await auth.register(payload)
+    if user.email and auth.settings.storage_backend == "database":
+        callbacks.append(lambda: publish("catalog.welcome", user.id))
+    return UserRead.model_validate(user)
 
 
 @router.post(
@@ -30,8 +38,16 @@ async def register(payload: Registration, auth: Auth) -> UserRead:
     summary="Войти по паролю",
     responses={401: ERROR_RESPONSES[401]},
 )
-async def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], auth: Auth) -> TokenPair:
-    return await auth.login(form.username, form.password)
+async def login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    auth: Auth,
+    guard: Annotated[Attempts, Depends(login_guard)],
+) -> TokenPair:
+    username = form.username.strip().lower()
+    await guard.count(username)
+    pair = await auth.login(username, form.password)
+    await guard.reset(username)
+    return pair
 
 
 @router.post(
